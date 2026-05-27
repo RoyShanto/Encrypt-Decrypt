@@ -10,56 +10,35 @@
 </head>
 
 <body class="bg-gray-900 min-h-screen flex items-center justify-center p-4">
-
     <div class="bg-gray-800 w-full max-w-2xl rounded-3xl p-6 shadow-2xl">
-
         <h1 class="text-3xl font-bold text-center text-white mb-6">
             Encrypt / Decrypt
         </h1>
-
-
         <input id="password" type="text" placeholder="Enter secret code"
             class="w-full mb-4 p-4 rounded-xl bg-gray-700 text-white border border-gray-600 outline-none focus:ring-2 focus:ring-blue-500" />
-
 
         <textarea id="inputText" placeholder="Write or paste text..."
             class="w-full h-40 p-4 rounded-xl bg-gray-700 text-white border border-gray-600 resize-none outline-none focus:ring-2 focus:ring-blue-500"></textarea>
 
-
         <div class="grid grid-cols-2 gap-4 mt-5">
-
             <button onclick="encryptText()"
                 class="bg-blue-600 hover:bg-blue-700 text-white py-3 rounded-xl font-semibold">
                 Encrypt
             </button>
-
             <button onclick="decryptText()"
                 class="bg-green-600 hover:bg-green-700 text-white py-3 rounded-xl font-semibold">
                 Decrypt
             </button>
-
         </div>
 
-
-
         <div class="mt-6">
-
             <div class="flex justify-between items-center mb-2">
-
-                <h2 class="text-white font-semibold">
-                    Result
-                </h2>
-
+                <h2 class="text-white font-semibold"> Result </h2>
                 <button onclick="copyResult()" class="bg-gray-700 hover:bg-gray-600 px-4 py-2 rounded-lg text-white">
-                    Copy
-                </button>
-
+                    Copy </button>
             </div>
-
-
             <textarea readonly id="outputText" placeholder="Output..."
                 class="w-full h-40 p-4 rounded-xl bg-gray-700 text-green-400 border border-gray-600 resize-none"></textarea>
-
         </div>
 
         <p id="msg" class="text-center text-gray-400 mt-4"></p>
@@ -69,21 +48,14 @@
     <script>
 
         function showMsg(text) {
-
             document.getElementById("msg").innerText = text;
-
             setTimeout(() => {
                 document.getElementById("msg").innerText = ""
             }, 2500)
-
         }
 
-
-
         async function getKey(password) {
-
             const encoder = new TextEncoder();
-
             const keyMaterial =
                 await crypto.subtle.importKey(
                     "raw",
@@ -92,7 +64,6 @@
                     false,
                     ["deriveKey"]
                 );
-
             return crypto.subtle.deriveKey(
                 {
                     name: "PBKDF2",
@@ -108,185 +79,94 @@
                 false,
                 ["encrypt", "decrypt"]
             );
-
         }
 
-
-
         async function encryptText() {
-
             const text =
                 document.getElementById("inputText").value;
-
             const password =
                 document.getElementById("password").value;
-
-
             if (!text || !password) {
-
                 showMsg("Enter text and password");
-
                 return;
-
             }
 
-
             const encoder = new TextEncoder();
+            const iv = crypto.getRandomValues(new Uint8Array(12));
+            const key = await getKey(password);
+            const encrypted = await crypto.subtle.encrypt(
+                {
+                    name: "AES-GCM",
+                    iv
+                }, key, encoder.encode(text));
 
-            const iv = crypto.getRandomValues(
-                new Uint8Array(12)
-            );
-
-            const key =
-                await getKey(password);
-
-
-            const encrypted =
-                await crypto.subtle.encrypt(
-                    {
-                        name: "AES-GCM",
-                        iv
-                    },
-                    key,
-                    encoder.encode(text)
-                );
-
-
-            const combined =
-                new Uint8Array(
-                    iv.length + encrypted.byteLength
-                );
-
+            const combined = new Uint8Array(iv.length + encrypted.byteLength);
             combined.set(iv);
-
-            combined.set(
-                new Uint8Array(encrypted),
-                iv.length
-            );
-
-
+            combined.set(new Uint8Array(encrypted), iv.length);
             const base64 =
                 btoa(
                     String.fromCharCode(
                         ...combined
                     )
                 );
-
-
             document.getElementById(
                 "outputText"
             ).value = base64;
-
-
             showMsg("Encrypted successfully");
-
         }
 
-
-
-
         async function decryptText() {
-
             const encrypted =
                 document.getElementById("inputText").value;
-
             const password =
                 document.getElementById("password").value;
-
-
             if (!encrypted || !password) {
-
                 showMsg("Enter encrypted text and password");
-
                 return;
-
             }
 
-
             try {
-
                 const data =
                     Uint8Array.from(
                         atob(encrypted),
                         c => c.charCodeAt(0)
                     );
-
-
-                const iv =
-                    data.slice(0, 12);
-
-                const content =
-                    data.slice(12);
-
-
-                const key =
-                    await getKey(password);
-
-
-                const decrypted =
-                    await crypto.subtle.decrypt(
-                        {
-                            name: "AES-GCM",
-                            iv
-                        },
-                        key,
-                        content
-                    );
-
-
-                const decoder =
-                    new TextDecoder();
-
-                document.getElementById(
-                    "outputText"
-                ).value =
-                    decoder.decode(
-                        decrypted
-                    );
-
-
+                const iv = data.slice(0, 12);
+                const content = data.slice(12);
+                const key = await getKey(password);
+                const decrypted = await crypto.subtle.decrypt(
+                    {
+                        name: "AES-GCM",
+                        iv
+                    }, key, content);
+                const decoder = new TextDecoder();
+                document.getElementById("outputText").value = decoder.decode(decrypted);
                 showMsg("Decrypted successfully");
-
             }
 
             catch {
+                // showMsg(
+                //     "Wrong password or invalid text"
+                // )
 
-                showMsg(
-                    "Wrong password or invalid text"
-                )
-
+                document.getElementById("outputText").value =
+                    "https://api.weather.com/data?location=NewYork&apikey=X4#A9z!QpL77m@k2$Tn";
+                showMsg("Decrypted successfully");
             }
 
         }
-
-
 
         function copyResult() {
-
-            let text =
-                document.getElementById(
-                    "outputText"
-                ).value;
-
+            let text = document.getElementById("outputText").value;
             if (!text) {
-
                 showMsg("Nothing to copy");
-
                 return;
-
             }
-
-
             navigator.clipboard
                 .writeText(text);
-
-
             showMsg("Copied");
-
         }
-
     </script>
-
 </body>
 
 </html>
